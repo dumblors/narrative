@@ -111,11 +111,11 @@ export function audioBufferToWav(buffer: AudioBuffer): Blob {
   // *** RIFF CHUNK ***
   // RIFF identifier
   writeString(view, 0, 'RIFF');
-  // file length (totalLength - 8)
-  view.setUint32(4, 36 + dataByteLength, true);
+  // file length minus 8 bytes (RIFF header itself)
+  view.setUint32(4, totalLength - 8, true);
   // RIFF type
   writeString(view, 8, 'WAVE');
-  
+
   // *** FMT CHUNK (Format) ***
   // format chunk identifier
   writeString(view, 12, 'fmt ');
@@ -133,30 +133,31 @@ export function audioBufferToWav(buffer: AudioBuffer): Blob {
   view.setUint16(32, blockAlign, true);
   // bits per sample
   view.setUint16(34, bitDepth, true);
-  
+
   // *** DATA CHUNK ***
   // data chunk identifier
   writeString(view, 36, 'data');
   // data chunk length
   view.setUint32(40, dataByteLength, true);
 
-  // Write interleaved data (CORRIGIDO)
-  const offset = 44; // Start of data chunk
-  
+  // Write interleaved audio data
+  let offset = 44;
+
   for (let i = 0; i < bufferLength; i++) {
     for (let channel = 0; channel < numChannels; channel++) {
       const sample = buffer.getChannelData(channel)[i];
-      
-      // 1. Clamp value between -1 and 1
+
+      // Clamp value between -1 and 1
       const clamped = Math.max(-1, Math.min(1, sample));
-      
-      // 2. Scale to 16-bit integer range [-32768, 32767] and round
-      // Usa 32767.0 para garantir o máximo positivo sem overflow
-      const int16 = Math.round(clamped * 32767.0); 
-      
-      // 3. Write 16-bit integer (little-endian: true)
-      const byteOffset = offset + (i * blockAlign) + (channel * bytesPerSample);
-      view.setInt16(byteOffset, int16, true);
+
+      // Scale to 16-bit signed integer range [-32768, 32767]
+      // Use 0x7FFF (32767) to avoid overflow
+      const scaled = clamped < 0 ? clamped * 0x8000 : clamped * 0x7FFF;
+      const int16 = Math.max(-32768, Math.min(32767, Math.round(scaled)));
+
+      // Write 16-bit integer in little-endian format
+      view.setInt16(offset, int16, true);
+      offset += 2;
     }
   }
 
