@@ -1,0 +1,5 @@
+{
+  "name": "Gemini Narrator",
+  "description": "A high-quality text-to-speech application using Gemini 2.5 Flash TTS. Select distinct voices and narrate text instantly.",
+  "requestFramePermissions": []
+}
